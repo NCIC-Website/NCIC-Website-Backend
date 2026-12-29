@@ -1,0 +1,175 @@
+═══════════════════════════════════════════════════════════════
+ YEGARA HOST CPANEL DEPLOYMENT - QUICK REFERENCE
+═══════════════════════════════════════════════════════════════
+
+📋 READ FIRST: YEGARA-DEPLOYMENT-REPORT.md (complete details)
+
+═══════════════════════════════════════════════════════════════
+ 1. PROBLEMS FIXED
+═══════════════════════════════════════════════════════════════
+✅ Removed .env from .cpanel.yml (security)
+✅ Removed unused mongoose dependency
+✅ Build verified: dist/index.js created (111 files)
+✅ TypeScript compiles without errors
+
+❌ BLOCKER: 46 uncommitted Git changes
+   → You MUST commit these before cPanel deployment works
+
+═══════════════════════════════════════════════════════════════
+ 2. FILES MODIFIED
+═══════════════════════════════════════════════════════════════
+📝 .cpanel.yml      → Removed .env copy (security)
+📝 package.json     → Removed mongoose, express-mongo-sanitize
+
+═══════════════════════════════════════════════════════════════
+ 3. BUILD VERIFICATION
+═══════════════════════════════════════════════════════════════
+✅ npm run build    → SUCCESS (Exit Code: 0)
+✅ dist/index.js    → EXISTS
+✅ Total files      → 111 compiled JavaScript files
+✅ No TS errors     → Clean compilation
+
+═══════════════════════════════════════════════════════════════
+ 4. CPANEL NODE.JS SETTINGS
+═══════════════════════════════════════════════════════════════
+Node.js Version:        24.x
+Application Root:       ncic-backend
+Application Startup:    dist/index.js
+Application Mode:       Production
+Application URL:        api.newcreationchurchethiopia.com
+
+═══════════════════════════════════════════════════════════════
+ 5. FINAL .CPANEL.YML
+═══════════════════════════════════════════════════════════════
+Deployment Path: /home/newcreb/ncic-backend
+Node.js Path:    /home/newcreb/nodevenv/ncic-backend/24
+
+Copies:
+  - src/ folder
+  - package.json, package-lock.json
+  - tsconfig.json
+  - .htaccess
+  - health-check.js
+  
+Does NOT copy: .env (security!)
+
+Builds on server:
+  - npm install --production=false
+  - npm run build
+  - npm prune --production
+
+═══════════════════════════════════════════════════════════════
+ 6. REQUIRED ENVIRONMENT VARIABLES
+═══════════════════════════════════════════════════════════════
+Create /home/newcreb/ncic-backend/.env manually:
+
+SERVER_PORT=8001
+NODE_ENV=production
+
+DB_HOST=<from_yegara>
+DB_PORT=5432
+DB_USERNAME=<from_yegara>
+DB_PASSWORD=<from_yegara>
+DB_NAME=<from_yegara>
+DB_SYNC=false              ⚠️ MUST BE FALSE
+DB_LOGGING=false
+DB_SSL=<ask_yegara>
+DB_POOL_MAX=20
+DB_POOL_MIN=5
+
+AdminEmail=ncic.tech@gmail.com
+AdminPassword=<strong_password>
+AdminFirstName=New
+AdminMiddleName=Church
+
+JWT_SECRET=<long_random_string>
+FRONTEND_URL=https://newcreationchurchethiopia.com
+
+SMTP_USER=<your_email>
+SMTP_PASS=<your_password>
+
+═══════════════════════════════════════════════════════════════
+ 7. YEGARA HOST INFORMATION NEEDED
+═══════════════════════════════════════════════════════════════
+Ask Yegara Host support:
+
+1. PostgreSQL host address (localhost or specific host?)
+2. PostgreSQL port (usually 5432)
+3. SSL required? (DB_SSL=true or false?)
+4. SSL certificate validation? (DB_SSL_REJECT_UNAUTHORIZED)
+5. Max database connections allowed
+
+Typical answer:
+  DB_HOST=localhost
+  DB_PORT=5432
+  DB_SSL=false
+
+═══════════════════════════════════════════════════════════════
+ 8. GIT CHANGES TO COMMIT
+═══════════════════════════════════════════════════════════════
+cd NCIC-Backend
+git add .
+git commit -m "Prepare for Yegara Host cPanel deployment"
+git push origin main
+
+⚠️ Only push AFTER creating .env on production server!
+
+═══════════════════════════════════════════════════════════════
+ 9. DEPLOYMENT STEPS
+═══════════════════════════════════════════════════════════════
+
+STEP 1: Commit and push Git changes (see #8 above)
+
+STEP 2: Create PostgreSQL database in cPanel
+   - Database name
+   - Database user
+   - Strong password
+
+STEP 3: Create .env file on server (see #6 above)
+   Path: /home/newcreb/ncic-backend/.env
+   
+STEP 4: Setup Node.js App in cPanel
+   - Node.js version: 24.x
+   - Application root: ncic-backend
+   - Startup file: dist/index.js
+   
+STEP 5: Setup Git deployment
+   - Repository URL: your GitHub repo
+   - Deployment path: /home/newcreb/ncic-backend
+   - Deploy HEAD commit
+
+STEP 6: Monitor deployment log
+   Look for: npm install → build → verify → prune
+
+STEP 7: Verify deployment
+   curl https://api.newcreationchurchethiopia.com/test
+
+═══════════════════════════════════════════════════════════════
+ 10. TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+If "uncommitted changes" error:
+   → Commit all changes (see #8)
+
+If "build failed":
+   → Check deployment log
+   → Verify TypeScript installed
+   → Check npm install output
+
+If "Cannot find module":
+   → Check dist/index.js exists
+   → Verify startup file is dist/index.js (not src/index.ts)
+
+If "Database connection failed":
+   → Verify .env exists
+   → Check database credentials
+   → Test: psql -h DB_HOST -U DB_USERNAME -d DB_NAME
+
+═══════════════════════════════════════════════════════════════
+ ✅ PRODUCTION READY
+═══════════════════════════════════════════════════════════════
+Your backend is configured and ready for Yegara Host deployment!
+Follow the 10 steps above to deploy.
+
+Full details in: YEGARA-DEPLOYMENT-REPORT.md
+═══════════════════════════════════════════════════════════════

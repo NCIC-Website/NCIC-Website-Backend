@@ -1,12 +1,59 @@
 ---
 deployment:
   tasks:
+    # Set deployment paths (exported for entire deployment session)
+    # IMPORTANT: Verify these paths match your actual cPanel configuration
+    # You can check in cPanel → Setup Node.js App for actual paths
     - export DEPLOYPATH=/home/newcreb/ncic-backend
-    - mkdir -p $DEPLOYPATH
+    - export NODEJS_PATH=/home/newcreb/nodevenv/ncic-backend/24
+
+    # Verify deployment environment exists (fail early if misconfigured)
+    - test -d /home/newcreb || (echo "ERROR: Home directory /home/newcreb not found - check cPanel username" && exit 1)
+    - test -x $NODEJS_PATH/bin/node || (echo "ERROR: Node.js not found at $NODEJS_PATH - check Node.js app configuration in cPanel" && exit 1)
+    - test -x $NODEJS_PATH/bin/npm || (echo "ERROR: npm not found at $NODEJS_PATH - check Node.js app configuration in cPanel" && exit 1)
+
+    # Create deployment directory if it doesn't exist
+    - /bin/mkdir -p $DEPLOYPATH
+
+    # Backup old build artifacts (preserve working state for rollback)
+    - /bin/mv -f $DEPLOYPATH/dist $DEPLOYPATH/dist.old 2>/dev/null || true
+    - /bin/mv -f $DEPLOYPATH/node_modules $DEPLOYPATH/node_modules.old 2>/dev/null || true
+
+    # Copy source code and config files to deployment directory
     - /bin/cp -R src $DEPLOYPATH/
-    - /bin/cp -R config $DEPLOYPATH/
-    - /bin/cp -R utils $DEPLOYPATH/
-    - /bin/cp package.json $DEPLOYPATH/
-    - /bin/cp package-lock.json $DEPLOYPATH/
-    - /bin/cp tsconfig.json $DEPLOYPATH/
-    - /bin/cp .env $DEPLOYPATH/
+    - /bin/cp -f package.json $DEPLOYPATH/
+    - /bin/cp -f package-lock.json $DEPLOYPATH/
+    - /bin/cp -f tsconfig.json $DEPLOYPATH/
+    - /bin/cp -f .htaccess $DEPLOYPATH/
+    - /bin/cp -f health-check.js $DEPLOYPATH/
+
+    # Install dependencies (with automatic rollback on failure)
+    - $NODEJS_PATH/bin/npm install --prefix $DEPLOYPATH --production=false || (/bin/echo "ERROR: npm install failed - rolling back to previous state" && /bin/rm -rf $DEPLOYPATH/node_modules && /bin/mv -f $DEPLOYPATH/node_modules.old $DEPLOYPATH/node_modules 2>/dev/null && /bin/mv -f $DEPLOYPATH/dist.old $DEPLOYPATH/dist 2>/dev/null && exit 1)
+
+    # Build TypeScript (with automatic rollback on failure)
+    - $NODEJS_PATH/bin/npm run build --prefix $DEPLOYPATH || (/bin/echo "ERROR: TypeScript build failed - rolling back to previous state" && /bin/rm -rf $DEPLOYPATH/dist && /bin/rm -rf $DEPLOYPATH/node_modules && /bin/mv -f $DEPLOYPATH/node_modules.old $DEPLOYPATH/node_modules 2>/dev/null && /bin/mv -f $DEPLOYPATH/dist.old $DEPLOYPATH/dist 2>/dev/null && exit 1)
+
+    # Verify build succeeded (with automatic rollback on failure)
+    - test -f $DEPLOYPATH/dist/index.js || (/bin/echo "ERROR: Build verification failed - dist/index.js not found - rolling back to previous state" && /bin/rm -rf $DEPLOYPATH/dist && /bin/rm -rf $DEPLOYPATH/node_modules && /bin/mv -f $DEPLOYPATH/node_modules.old $DEPLOYPATH/node_modules 2>/dev/null && /bin/mv -f $DEPLOYPATH/dist.old $DEPLOYPATH/dist 2>/dev/null && exit 1)
+
+    # Run health check (with automatic rollback on failure)
+    - $NODEJS_PATH/bin/node $DEPLOYPATH/health-check.js || (/bin/echo "ERROR: Health check failed - rolling back to previous state" && /bin/rm -rf $DEPLOYPATH/dist && /bin/rm -rf $DEPLOYPATH/node_modules && /bin/mv -f $DEPLOYPATH/node_modules.old $DEPLOYPATH/node_modules 2>/dev/null && /bin/mv -f $DEPLOYPATH/dist.old $DEPLOYPATH/dist 2>/dev/null && exit 1)
+
+    # All checks passed - deployment successful
+    - /bin/echo "SUCCESS: All deployment checks passed - cleaning up old artifacts"
+
+    # Prune devDependencies (keep backups until this succeeds)
+    - $NODEJS_PATH/bin/npm prune --prefix $DEPLOYPATH --production || (/bin/echo "ERROR: npm prune failed - rolling back to previous state" && /bin/rm -rf $DEPLOYPATH/dist && /bin/rm -rf $DEPLOYPATH/node_modules && /bin/mv -f $DEPLOYPATH/node_modules.old $DEPLOYPATH/node_modules 2>/dev/null && /bin/mv -f $DEPLOYPATH/dist.old $DEPLOYPATH/dist 2>/dev/null && exit 1)
+
+    # Prune succeeded - safe to remove old artifacts
+    - /bin/rm -rf $DEPLOYPATH/dist.old
+    - /bin/rm -rf $DEPLOYPATH/node_modules.old
+
+    # Set appropriate permissions (directories: 755, files: 644, .env: 600)
+    - /bin/find $DEPLOYPATH -type d -exec /bin/chmod 755 {} \;
+    - /bin/find $DEPLOYPATH -type f -exec /bin/chmod 644 {} \;
+    - /bin/chmod 755 $DEPLOYPATH/dist/index.js
+    - /bin/chmod 600 $DEPLOYPATH/.env 2>/dev/null || true
+
+    # Final deployment success message
+    - /bin/echo "DEPLOYMENT COMPLETE - Application ready at $DEPLOYPATH"

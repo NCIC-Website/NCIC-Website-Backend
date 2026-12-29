@@ -1,0 +1,11 @@
+# Node.js application configuration
+PassengerEnabled On
+PassengerAppType node
+PassengerStartupFile dist/index.js
+PassengerAppRoot /home/newcreb/ncic-backend
+
+# Environment
+PassengerNodejs /home/newcreb/nodevenv/ncic-backend/24/bin/node
+
+# Error handling
+PassengerFriendlyErrorPages off
